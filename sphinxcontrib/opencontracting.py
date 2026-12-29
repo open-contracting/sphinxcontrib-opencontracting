@@ -12,6 +12,7 @@ from myst_parser.config.main import MdParserConfig
 from myst_parser.mdit_to_docutils.base import DocutilsRenderer, make_document
 from myst_parser.parsers.mdit import create_md_parser
 from ocdsextensionregistry import ExtensionRegistry
+from sphinx import addnodes
 from sphinx.errors import SphinxError
 
 try:
@@ -44,21 +45,18 @@ class Error(SphinxError):
     category = "sphinxcontrib-opencontracting error"
 
 
-class FieldDescription(Directive):
+class SchemaDirective(Directive):
     required_arguments = 2
 
-    def run(self):
-        filename = self.arguments[0]
-        pointer = self.arguments[1]
-
+    def read_schema(self, pointer):
         env = self.state.document.settings.env
-        path = Path(env.doc2path(env.docname)).parent / filename
+        path = Path(env.doc2path(env.docname)).parent / self.arguments[0]
         env.note_dependency(path)
 
         try:
             with path.open(encoding="utf-8") as f:
                 schema = json.load(f)
-                description = jsonpointer.resolve_pointer(schema, f"{pointer}/description")
+                return schema, jsonpointer.resolve_pointer(schema, pointer)
         except FileNotFoundError:
             raise self.error(f"JSON Schema file not found: {path}") from None
         except PermissionError:
@@ -66,13 +64,63 @@ class FieldDescription(Directive):
         except json.JSONDecodeError:
             raise self.error(f"JSON Schema file not valid: {path}") from None
         except jsonpointer.JsonPointerException:
-            raise self.error(f"Pointer '{pointer}/description' not found: {path}") from None
+            raise self.error(f"Pointer '{pointer}' not found: {path}") from None
+
+
+class FieldDescription(SchemaDirective):
+    def run(self):
+        _, description = self.read_schema(f"{self.arguments[1]}/description")
 
         block_quote = nodes.block_quote(
             "", *to_docutils(description).children, classes=["directive--field-description"]
         )
 
         return [block_quote]
+
+
+def referencing_properties(schema, ref, prefix=""):
+    # Follow inline objects and arrays, but never expand a reference into another definition.
+    for name, prop in schema.get("properties", {}).items():
+        if not isinstance(prop, dict):
+            continue
+        path = prefix + name
+        child = prop.get("items", prop)
+        if not isinstance(child, dict):
+            continue
+        if child.get("$ref") == ref:
+            yield path
+        elif "$ref" not in child:
+            yield from referencing_properties(child, ref, path + ("/0/" if "items" in prop else "/"))
+
+
+class SchemaReferences(SchemaDirective):
+    def run(self):
+        filename, pointer = self.arguments
+        schema, _ = self.read_schema(pointer)
+        basename = Path(filename).name
+        items = []
+
+        for name, definition in [("", schema), *schema.get("definitions", {}).items()]:
+            if not isinstance(definition, dict):
+                continue
+            parent = f"/definitions/{name}" if name else ""
+            for path in referencing_properties(definition, f"#{pointer}"):
+                # Match the targets added by the jsonschema directive's :addtargets: option.
+                target = f"{basename},{parent},{path}"
+                text = f"{name}/{path}" if name else path
+                reference = addnodes.pending_xref(
+                    "",
+                    nodes.literal("", text),
+                    refdomain="std",
+                    reftype="ref",
+                    reftarget=target.lower(),
+                    refexplicit=True,
+                    refwarn=True,
+                )
+                reference.source, reference.line = self.state_machine.get_source_and_line(self.lineno)
+                items.append(nodes.list_item("", nodes.paragraph("", "", reference)))
+
+        return [nodes.bullet_list("", *items)] if items else []
 
 
 class CodeDescription(Directive):
@@ -352,6 +400,7 @@ def process_worked_example_nodes(app, doctree, fromdocname):
 
 def setup(app):
     app.add_directive("field-description", FieldDescription)
+    app.add_directive("schema-references", SchemaReferences)
     app.add_directive("code-description", CodeDescription)
     app.add_directive("extensionexplorerlinklist", ExtensionExplorerLinkList)
     app.add_directive("extensionlist", ExtensionList)

@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "primaryDocument": {"$ref": "#/definitions/Document"},
+    "tender": {"$ref": "#/definitions/Tender"},
+    "flag": true,
+    "tags": {"type": "array", "items": true},
+    "external": {"$ref": "other.json#/definitions/Document"}
+  },
+  "definitions": {
+    "Tender": {
+      "properties": {
+        "documents": {"type": "array", "items": {"$ref": "#/definitions/Document"}},
+        "details": {"properties": {"notice": {"$ref": "#/definitions/Document"}}},
+        "lots": {
+          "type": "array",
+          "items": {"properties": {"notice": {"$ref": "#/definitions/Document"}}}
+        },
+        "parent": {"$ref": "#/definitions/Tender"}
+      }
+    },
+    "Document": {"type": "object"},
+    "Reserved": false,
+    "Unused": {"type": "object"}
+  }
+}

@@ -65,6 +65,21 @@ def test_field_description(app, status, warning):
     )
 
 
+@pytest.mark.sphinx(buildername="html", srcdir=path("schema-references"), freshenv=True)
+def test_schema_references(app, status, warning):
+    basename = "schema-references"
+
+    assert_build(
+        app,
+        status,
+        warning,
+        basename,
+        [
+            f"ERROR: Pointer '/definitions/Missing' not found: {path(basename, 'schema.json')}",
+        ],
+    )
+
+
 @pytest.mark.sphinx(buildername="html", srcdir=path("code-description"), freshenv=True)
 def test_code_description(app, status, warning):
     basename = "code-description"

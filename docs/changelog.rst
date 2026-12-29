@@ -4,6 +4,7 @@ Changelog
 Unreleased
 ----------
 
+-  Add the :ref:`schema-references` directive to link to fields that reference a sub-schema.
 -  Add support for Python 3.15.
 -  Drop support for Python 3.10.
 

@@ -31,6 +31,27 @@ To render:
 
 .. field-description:: schema.json /properties/field
 
+.. _schema-references:
+
+schema-references
+-----------------
+
+To list the fields that reference the ``Document`` definition, use:
+
+.. code-block:: rst
+
+   .. schema-references:: release-schema.json /definitions/Document
+
+For example, if the items of the ``Tender`` object's ``documents`` array reference ``#/definitions/Document``, the list includes a link to ``Tender/documents``. The directive lists direct references from the root schema and its definitions, including references in nested properties. It omits the list if there are no matches.
+
+To create the link targets, use the ``:addtargets:`` option of the ``jsonschema`` directive from `sphinxcontrib-opendataservices-jsonschema <https://github.com/OpenDataServices/sphinxcontrib-opendataservices-jsonschema>`__. For example, on the page describing ``Tender``:
+
+.. code-block:: rst
+
+   .. jsonschema:: release-schema.json
+      :pointer: /definitions/Tender
+      :addtargets:
+
 .. _code-description:
 
 code-description
